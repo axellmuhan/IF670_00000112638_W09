@@ -1,98 +1,144 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { Camera } from 'expo-camera';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as ImagePicker from 'expo-image-picker';
+import * as MediaLibrary from 'expo-media-library';
+import { useState } from 'react';
+import { Alert, Button, Image, StyleSheet, Text, View } from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function Index() {
+  const [image, setImage] = useState<string | null>(null);
 
-export default function HomeScreen() {
+  const openCamera = async () => {
+    const permission = await Camera.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Permission Denied', 'Camera permission is required!');
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 1,
+    });
+    if (!result.canceled) {
+      setImage(result.assets[0].uri);
+    }
+  };
+
+  const openGallery = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Permission Denied', 'Gallery permission is required!');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 1,
+    });
+    if (!result.canceled) {
+      setImage(result.assets[0].uri);
+    }
+  };
+
+  // ✅ Fungsi SAVE IMAGE menggunakan expo-file-system & expo-media-library
+  const saveImage = async () => {
+    if (!image) {
+      Alert.alert('No Image', 'Please select or capture an image first!');
+      return;
+    }
+
+    // 1️⃣ Minta izin akses media library
+    const { status } = await MediaLibrary.requestPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission Denied', 'Media library permission is required to save images!');
+      return;
+    }
+
+    try {
+      // 2️⃣ Tentukan path tujuan di direktori dokumen aplikasi
+      const filename = `saved_image_${Date.now()}.jpg`;
+      const destPath = FileSystem.documentDirectory + filename;
+
+      // 3️⃣ Salin file dari URI sumber ke path tujuan menggunakan expo-file-system
+      await FileSystem.copyAsync({
+        from: image,
+        to: destPath,
+      });
+
+      // 4️⃣ Verifikasi file berhasil disalin
+      const fileInfo = await FileSystem.getInfoAsync(destPath);
+      if (!fileInfo.exists) {
+        Alert.alert('Error', 'File copy failed. Please try again.');
+        return;
+      }
+
+      // 5️⃣ Simpan file dari path tujuan ke galeri perangkat
+      const asset = await MediaLibrary.createAssetAsync(destPath);
+
+      // 6️⃣ (Opsional) Buat album khusus bernama "MyApp"
+      const album = await MediaLibrary.getAlbumAsync('MyApp');
+      if (album === null) {
+        await MediaLibrary.createAlbumAsync('MyApp', asset, false);
+      } else {
+        await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
+      }
+
+      Alert.alert(
+        'Success! ✅',
+        `Image saved to gallery!\nAlbum: MyApp\nFile: ${filename}`
+      );
+    } catch (error) {
+      console.error('Save error:', error);
+      Alert.alert('Error', 'Failed to save image. Please try again.');
+    }
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View style={styles.container}>
+      <Text style={styles.text}>Name - NIM</Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      <View style={styles.button}>
+        <Button title="OPEN CAMERA" onPress={openCamera} />
+      </View>
+
+      <View style={styles.button}>
+        <Button title="OPEN GALLERY" onPress={openGallery} />
+      </View>
+
+      {/* ✅ Tombol SAVE IMAGE hanya aktif jika ada gambar */}
+      <View style={styles.button}>
+        <Button
+          title="SAVE IMAGE"
+          onPress={saveImage}
+          color={image ? '#28a745' : '#aaa'}
+          disabled={!image}
+        />
+      </View>
+
+      {image && (
+        <Image source={{ uri: image }} style={styles.image} />
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  text: {
+    marginBottom: 10,
+    fontSize: 16,
+    fontWeight: 'bold',
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  button: {
+    marginVertical: 5,
+    width: 150,
+  },
+  image: {
+    width: 250,
+    height: 200,
+    marginTop: 20,
+    borderRadius: 8,
   },
 });
